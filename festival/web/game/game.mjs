@@ -1,4 +1,4 @@
-import { createRound, press, advance, timingHint } from './rhythm.mjs';
+import { activePlayer, createRound, press, advance, timingHint } from './rhythm.mjs';
 import { FestivalCloud } from '../shared/cloud.mjs';
 import { title } from './title.mjs';
 import { moves, course, approachProgress, railProgress } from './course.mjs';
@@ -6,14 +6,13 @@ import { Playback } from './playback.mjs';
 import { levels, sceneProp } from './remix.mjs';
 import { Arena } from './arena.mjs';
 import { MenuMusic } from './menu-music.mjs';
-import { physicalButtons, defaultBindings, bindingMap, readBindings, assignBinding, buttonIcon, describeCode } from './controls.mjs';
+import { physicalButtons, defaultBindings, findBinding, readBindings, assignBinding, buttonIcon, describeCode } from './controls.mjs';
 
 const touchEdition = document.documentElement.hasAttribute('data-touch');
 const bindingStorage = 'festival-controller-bindings';
 const modeStorage = 'festival-button-mode';
 let buttonMode = localStorage.getItem(modeStorage) === 'domes' ? 'domes' : 'five';
 let bindings = readBindings(localStorage.getItem(bindingStorage));
-let keyMap = bindingMap(bindings);
 let bindingDraft, captureTarget;
 const railStorage = 'festival-rail-beats';
 const savedRailBeats = Number(localStorage.getItem(railStorage));
@@ -256,8 +255,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (get('connection').open) return;
-  const mapped = keyMap[event.code];
-  const menuLane = mapped?.[0] === 0 ? mapped[1] : -1;
+  const menuLane = bindings[0].indexOf(event.code);
   if (page === 'play') {
     if (event.code === 'Escape') {
       event.preventDefault();
@@ -278,13 +276,15 @@ document.addEventListener('keydown', event => {
       event.preventDefault();
       return;
     }
+    const now = performance.now();
+    const eventTime = event.timeStamp >= 0 && event.timeStamp <= now ? event.timeStamp : now;
+    const time = playback.timeAt(eventTime) - inputOffset / 1000;
+    const mapped = findBinding(bindings, event.code, activePlayer(round, time));
     if (!mapped) return;
     event.preventDefault();
     const [side, lane] = mapped;
     if (round.buttonMode === 'domes' && lane > 1) return;
-    const now = performance.now();
-    const eventTime = event.timeStamp >= 0 && event.timeStamp <= now ? event.timeStamp : now;
-    hitButton(side, lane, playback.timeAt(eventTime) - inputOffset / 1000);
+    hitButton(side, lane, time);
     return;
   }
   if (page === 'result' && get('result-actions')?.hidden) return;
@@ -856,7 +856,6 @@ get('save-bindings').onclick = () => {
   inputOffset = Number(get('timing-offset').value);
   localStorage.setItem(offsetStorage, String(inputOffset));
   bindings = bindingDraft;
-  keyMap = bindingMap(bindings);
   localStorage.setItem(bindingStorage, JSON.stringify(bindings));
   controllerDialog.close();
 };

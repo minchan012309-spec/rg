@@ -53,6 +53,10 @@ export function advance(round, time) {
   return count;
 }
 
+export function activePlayer(round, time) {
+  return (round.turns.find(turn => time < turn.end) ?? round.turns.at(-1)).player;
+}
+
 export function press(round, player, lane, time) {
   const turn = round.turns.find(turn =>
     time >= turn.response - round.profile.good && time < turn.end && turn.player === player);

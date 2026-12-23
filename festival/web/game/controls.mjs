@@ -11,9 +11,13 @@ export const defaultBindings = [
   ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG'],
 ];
 
-export function bindingMap(bindings) {
-  return Object.fromEntries(bindings.flatMap((row, player) =>
-    row.map((code, lane) => [code, [player, lane]])));
+// Both players may register the same key; the active player then owns the press.
+export function findBinding(bindings, code, activePlayer) {
+  for (const player of [activePlayer, 1 - activePlayer]) {
+    const lane = bindings[player].indexOf(code);
+    if (lane >= 0) return [player, lane];
+  }
+  return null;
 }
 
 function usableCode(code) {
@@ -24,8 +28,8 @@ function usableCode(code) {
 export function readBindings(serialized) {
   try {
     const rows = JSON.parse(serialized);
-    if (rows?.length === 2 && rows.every(row => Array.isArray(row) && row.length === 5 && row.every(usableCode)) &&
-        new Set(rows.flat()).size === 10) return rows;
+    if (rows?.length === 2 && rows.every(row => Array.isArray(row) && row.length === 5 && row.every(usableCode) &&
+        new Set(row).size === 5)) return rows;
   } catch {
     // Fall back if a saved configuration is malformed.
   }
@@ -35,8 +39,8 @@ export function readBindings(serialized) {
 export function assignBinding(bindings, player, lane, code) {
   if (!usableCode(code)) throw new Error('이 키는 등록할 수 없습니다. 다른 버튼을 누르세요.');
   const rows = bindings.map(row => [...row]);
-  const previous = bindingMap(bindings)[code];
-  if (previous) rows[previous[0]][previous[1]] = rows[player][lane];
+  const previous = rows[player].indexOf(code);
+  if (previous >= 0) rows[player][previous] = rows[player][lane];
   rows[player][lane] = code;
   return rows;
 }

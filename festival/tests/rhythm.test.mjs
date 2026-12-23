@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRound, press, advance, timingHint } from '../web/game/rhythm.mjs';
-import { bindingMap, defaultBindings } from '../web/game/controls.mjs';
-const keyMap = bindingMap(defaultBindings);
+import { createRound, press, advance, timingHint, activePlayer } from '../web/game/rhythm.mjs';
+import { findBinding, defaultBindings } from '../web/game/controls.mjs';
 
 const chart = { turns: [
   { start: 1, beat: 0.5, hits: [[0, 0], [1, 1], [2, 3], [3, 4]] },
@@ -29,10 +28,18 @@ test('an overdue hit becomes a miss once and both gauges have equal capacity', (
 });
 
 test('physical key codes preserve all ten ESP32 mappings', () => {
-  assert.deepEqual(keyMap.KeyQ, [0, 0]);
-  assert.deepEqual(keyMap.KeyT, [0, 4]);
-  assert.deepEqual(keyMap.KeyA, [1, 0]);
-  assert.deepEqual(keyMap.KeyG, [1, 4]);
+  for (const active of [0, 1]) {
+    defaultBindings.forEach((row, player) => row.forEach((code, lane) =>
+      assert.deepEqual(findBinding(defaultBindings, code, active), [player, lane])));
+  }
+});
+
+test('the active player follows the turns, including the gap before the first and after the last', () => {
+  const round = createRound(chart);
+  assert.equal(activePlayer(round, 0), 0);
+  assert.equal(activePlayer(round, round.turns[0].end - .01), 0);
+  assert.equal(activePlayer(round, round.turns[0].end), 1);
+  assert.equal(activePlayer(round, round.turns[1].end + 1), 1);
 });
 
 test('each supplied song has an even number of turns with equal scoring opportunities', () => {
